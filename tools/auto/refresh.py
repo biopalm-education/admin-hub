@@ -158,7 +158,13 @@ def prepare_repo():
 def fb_token():
     res,err=run_composio_tool('FACEBOOK_GET_USER_PAGES',{})
     if err: raise RuntimeError('FB token: %s'%str(err)[:200])
-    return res['data']['data'][0]['access_token']
+    # เลือกเพจ BioPalm ตาม ID เสมอ ห้ามหยิบเพจแรก — บัญชีนี้ดูแลหลายเพจและลำดับเปลี่ยนได้
+    # (ธ.ค. 2026 เพจอื่นขึ้นมาก่อน → ได้ token ผิดเพจ → refresh ล้มทุกวัน 3–11 ธ.ค.)
+    pages=((res.get('data') or {}).get('data') or []) if isinstance(res,dict) else []
+    for p in pages:
+        if isinstance(p,dict) and str(p.get('id'))==PAGE and p.get('access_token'):
+            return p['access_token']
+    raise RuntimeError('FB token: ไม่พบเพจ BioPalm (%s) ในบัญชี Facebook ที่ต่อ Composio — พบ %d เพจ'%(PAGE,len(pages)))
 
 def _get(url,params=None,tries=5):
     for i in range(tries):
@@ -168,6 +174,8 @@ def _get(url,params=None,tries=5):
             j=r.json() if 'json' in r.headers.get('content-type','') else {}
             if (j.get('error') or {}).get('code') in (4,17,32,613,1,2) or r.status_code>=500:
                 time.sleep(10*(i+1)); continue
+            e=j.get('error') or {}   # บอกสาเหตุใน log (รหัส/ข้อความ error ของ Meta เท่านั้น ไม่มีข้อมูลลูกค้า)
+            log('FB API ตอบ %s · code %s/%s · %s'%(r.status_code,e.get('code'),e.get('error_subcode'),str(e.get('message',''))[:150]))
             return None
         except Exception: time.sleep(5*(i+1))
     return None
