@@ -43,6 +43,43 @@ PRICE = re.compile(r'\d{1,3},\d{3}\s*(บาท|฿|\.-)|\d{4,5}\s*(บาท|�
 BILL = re.compile(r'ยอดชำระ|สรุปรายละเอียด|166-?3-?63464-?6|เลขที่บัญชี|เลขบัญชี')
 AMT = re.compile(r'(\d{1,3},\d{3}|\d{4,5})(?:\.\d+)?\s*(?:บาท|฿|\.-)')
 SLIP = re.compile(r'ตรวจสอบสลิปสำเร็จ|ชื่อผู้รับ\s*[:：]\s*(บจก\.?\s*ไบโอปาล์ม|BIOPALM)', re.I)
+# 13 ธ.ค. 2026 (preview): ฟอร์มลงทะเบียนเข้าเรียนที่ฝั่งเราส่ง = จ่ายแล้ว — ตอน autochat ตรวจสลิปไม่ได้ (Meta "Connect your bank
+#   account to validate slips." / ลูกค้าส่งรูปสลิปใน LINE) แอดมินส่งฟอร์มเองแทน ไม่มีข้อความ "ตรวจสอบสลิปสำเร็จ" เลย
+#   จับจากถ้อยคำในแม่แบบ ไม่จับจากลิงก์ (ลิงก์ฟอร์มเปลี่ยนทุก ~3 เดือน: TBuY… / 8JvG… / Vugy… / vRuc… ฯลฯ)
+#   ตรวจกับแชทจริง ม.ค.–ธ.ค. 2026: 715 ห้องที่ส่งฟอร์มมีสลิปผ่านก่อนหน้าภายใน 3 วัน · 195 ห้องไม่มีสลิปแต่ลูกค้าส่งรูป/แจ้งโอนก่อนฟอร์ม
+#   ฟอร์มทดลองเรียน / แบบทดสอบ / Giveaway ไม่นับ (คำว่า ทดลองเรียน · ตัวอย่าง · แบบทดสอบ · ข้อสอบประเมิน · giveaway)
+REGFORM = re.compile(r'ใช้(?:เป็น)?ข้อมูลในการเข้าเรียน|ลงทะเบียนข้อมูลเพื่อเข้าเรียน')
+FORMURL = re.compile(r'forms\.gle/|docs\.google\.com/forms', re.I)
+NOTREG = re.compile(r'ทดลองเรียน|ตัวอย่าง|แบบทดสอบ|ข้อสอบประเมิน|giveaway', re.I)
+def regform(x):
+    x = str(x or '')
+    return bool('แจ้งเตือนการลงทะเบียนข้อมูลเพื่อเข้าเรียน' in x or (REGFORM.search(x) and FORMURL.search(x) and not NOTREG.search(x)))
+def paid_at(m):
+    """m = (minute, role, text): verified slip (any side) or our registration form (no guard — use paid_idx on a thread)"""
+    return bool(SLIP.search(m[2])) or (m[1] != 0 and regform(m[2]))
+WITHPRICE = re.compile(r'\d{1,3},\d{3}|\d{4,5}\s*(?:บาท|฿|\.-)|166\s*-?\s*3\s*-?\s*63464|โอนชำระ(?:ค่าเรียน)?\s*ได้ที่')
+def paid_idx(ms):
+    """indices in ms [(minute, role, text)] sorted by time that close a round as paid: a verified slip, or our registration
+       form — except a form sent in the same breath as a price (our side, no customer line in between, within 6 h):
+       that is the admin sending prices + form together before the transfer, not after it (2 of 165 slip-less forms)"""
+    out = []
+    for i, x in enumerate(ms):
+        if SLIP.search(x[2]): out.append(i); continue
+        if x[1] == 0 or not regform(x[2]): continue
+        ok = True
+        for y in reversed(ms[:i]):
+            if x[0] - y[0] > 360 or y[1] == 0: break
+            if WITHPRICE.search(y[2]) and not regform(y[2]): ok = False; break
+        if ok: out.append(i)
+    return out
+# 13 ธ.ค. 2026 (preview): ลูกค้าบอกว่ายังไม่สมัครรอบนี้แบบสุภาพ (เช่น "ยังไม่เรียน…ไว้ปิดเทอม")
+#   DECLINE เดิมจับไม่ได้ · ดูเฉพาะ 2 ข้อความจริงล่าสุดของลูกค้า และต้องไม่ใช่คำถาม
+SOFTNO = re.compile(r'(?:ยัง|จะ|ขอ)\s?ไม่(?:ขอ)?(?:เรียน|สมัคร|ลงเรียน|ลงคอร์ส)|ยังไม่(?:สะดวก(?:จ่าย|โอน|ชำระ|สมัคร|เรื่องเงิน)|ตัดสินใจ)'
+                    r'|ยังไม่พร้อม(?:จ่าย|โอน|สมัคร|เรียน|ค่ะ|คะ|ครับ|นะ|\s*$)'
+                    r'|ไว้(?:โอกาส|รอบ|เทอม|ปี|คราว)หน้า|ไปเรียนที่อื่น|ได้ที่เรียนแล้ว|ไม่น่าจะ(?:แทรก|ลงเรียน|สมัคร)|ขอผ่าน(?:ก่อน)?(?:นะ|ค่ะ|คะ|ครับ|$)')
+def softno(lines):
+    return any(SOFTNO.search(x) and not QUEST_SOFT.search(x) for x in lines[-2:])
+FU_MAX = 2              # 13 ธ.ค. 2026 (preview): ตามครบกี่รอบแล้วลูกค้ายังเงียบ (ครบ FU_DUE หลังรอบสุดท้าย) -> ปิดอัตโนมัติเป็น "ตามครบแล้ว"
 TOLINE = re.compile(r'line\.me|lin\.ee|@biopalm|แอด\s?ไลน์|ทัก\s?ไลน์|ทาง\s?ไลน์|ทาง\s?LINE|แอด\s?LINE|ทัก\s?LINE', re.I)
 DECLINE = re.compile(r'ไม่สนใจ|ไม่เอา|ไม่ต้องส่ง|ไม่ต้องการ|ยกเลิก|หยุดส่ง|เลิกส่ง|ส่งผิด|ทักผิด|กดผิด|ขอคิดดูก่อน|ไว้ก่อน|แพง|ขอบคุณ.*ไม่')
 SYS = re.compile(r'^\x01|Facebook สร้างแชทนี้ขึ้น|คุณกำลังตอบกลับความคิดเห็น|replied to a post|ได้ตอบกลับโพสต์|ตอบกลับโฆษณา$|^ตั้งระยะข้อมูลลูกค้า')
@@ -64,6 +101,7 @@ TAGS = [('ม.ต้น', r'ม\.?\s?ต้น|มต้น|ม\.\s?[1-3](?!\d)|
 TAGS = [(n, re.compile(p, re.I)) for n, p in TAGS]
 QUEST = re.compile(r'\?|ไหม|มั้ย|มั๊ย|หรือเปล่า|ยังไง|อย่างไร|อะไร|เมื่อไ|ที่ไหน|ได้บ้าง|สอบถาม|ขอทราบ|อยาก|ต้องการ|แนะนำ|รบกวน|เท่าไ|กี่บาท|ได้ไหม|หรอ|เหรอ', re.I)
 COURSE = re.compile(r'สนใจ|คอร์ส|คอส|ครอส|ราคา|ค่าเรียน|สมัคร|ลงเรียน|ตาราง|เรียน|สอวน|IJSO|A-?Level|สอบ|MWIT|KVIS|onsite|online|ออนไลน์|เทป|โมดูล|module|ม\.?\s?[1-6]|ผ่อน|โปร|ส่วนลด', re.I)
+QUEST_SOFT = re.compile(r'\?|ไหม|มั้ย|มั๊ย|ไม๊|ไม้ย|หรือเปล่า|รึเปล่า|ยังไง|อย่างไร|ได้บ้าง|หรอ|เหรอ')
 POLITE = re.compile(r'ขอบคุณ|ขอบคุน|โอเค|\bok\b|รับทราบ|ได้ค่ะ|ได้ครับ|ได้ค่า|ค่ะ$|ครับ$', re.I)
 PAIDSAY = re.compile(r'โอนแล้ว|โอนเรียบร้อย|โอนไปแล้ว|แนบสลิป|ชำระแล้ว|ชำระเรียบร้อย|จ่ายแล้ว')
 STUDENT = re.compile(r'ไฟล์|ลิ้ง|ลิงก์|ลิงค์|เข้าเรียน|รหัสผ่าน|password|ชีท|ใบเสร็จ|ใบกำกับ|ดาวน์โหลด|ไม่ได้รับอีเมล|e-?mail', re.I)
@@ -115,7 +153,7 @@ def judge(ms, end, extra=None, cut=None):
     QS = qset(ms)
     q = [i for i, x in enumerate(ms) if x[1] != 0 and i in QS]
     if not q: return None, 'noquote'
-    sl = [i for i, x in enumerate(ms) if SLIP.search(x[2])]
+    sl = paid_idx(ms)
     lastSlip = sl[-1] if sl else -1
     q = [i for i in q if i > lastSlip]
     if PAYSMP is not None:        # which round: the open one (after the last slip), or the one the last slip paid for
@@ -126,7 +164,7 @@ def judge(ms, end, extra=None, cut=None):
         prev = sl[-2] if len(sl) > 1 else -1
         pq = [i for i, x in enumerate(ms) if prev < i < lastSlip and x[1] != 0 and i in QS]
         fu = rounds(ms, pq[0], lastSlip, QS)[1] if pq else []
-        return {'paidat': ms[lastSlip][0], 'fu': fu}, ('paid_fu' if fu else 'paid')
+        return {'paidat': ms[lastSlip][0], 'fu': fu, 'form': not SLIP.search(ms[lastSlip][2])}, ('paid_fu' if fu else 'paid')
     if extra and extra.get('reg'): return {'paidat': None, 'fu': []}, 'paid'
     anchor, fus = rounds(ms, q[0], len(ms), QS)
     if anchor is None: anchor = q[-1]
@@ -153,11 +191,13 @@ def judge(ms, end, extra=None, cut=None):
     fu_open = bool(fus) and fus[-1] > lastCust                      # we followed up and the customer has not answered since
     due = 0
     if any(PAIDSAY.search(x[2]) for x in cafter): g = 'X'; flags.append('ลูกค้าแจ้งว่าโอนแล้ว (ไม่มีสลิปจากบอท — เช็กยอด)')
+    elif softno([x[2] for x in cafter if real(x[2])]): g = 'X'; flags.append('ลูกค้าบอกยังไม่สมัครรอบนี้')
     elif any(STUDENT.search(x[2]) for x in cafter if real(x[2])): g = 'X'; flags.append('ดูเป็นนักเรียนแล้ว (ถามเรื่องไฟล์/ลิงก์เข้าเรียน)')
     elif dec: g = 'X'; flags.append('ลูกค้าปฏิเสธ/ขอคิดก่อน')
     elif 'ชวนไปคุย LINE' in flags and (not creal or any(MOVED.search(x[2]) for x in cafter)): g = 'X'
     elif ball == 'c': g = 'R'
     elif fu_open and end - fus[-1] < FU_DUE: g = 'F'
+    elif fu_open and len(fus) >= FU_MAX: g = 'X'; flags.append('ตามครบ %d รอบแล้ว ลูกค้าไม่ตอบ' % len(fus))
     else:
         g = ('B' if creal else 'A') if NEW else ('A' if bill else ('B' if creal else 'C'))   # NEW: every quote is a summary card
         if fu_open: due = 1
@@ -182,6 +222,7 @@ def finish(th, end, ch, out, stat):
         e['m'].sort(key=lambda x: x[0])
         r, why = judge(e['m'], end, e)
         stat[ch]['paid' if why == 'paid_fu' else why] += 1
+        if why in ('paid', 'paid_fu') and r and r.get('form'): stat[ch]['paid_form'] += 1
         if why in ('paid', 'paid_fu'):
             now[tid] = ('paid', r and r['paidat'])
             if why == 'paid_fu': stat[ch]['paid_fu'] += 1
@@ -238,7 +279,7 @@ def judge_np(ms, end, extra=None, cut=None, need_smp=None):
     if cut is not None:
         ms = [x for x in ms if x[0] <= cut]; end = cut
     if extra and extra.get('reg'): return None, 'reg'
-    sl = [i for i, x in enumerate(ms) if SLIP.search(x[2])]
+    sl = paid_idx(ms)
     i0 = sl[-1] + 1 if sl else 0
     QS = qset(ms)
     if any(i in QS for i in range(i0, len(ms))): return None, 'quoted'
@@ -280,8 +321,10 @@ def judge_np(ms, end, extra=None, cut=None, need_smp=None):
     elif any(STUDENT.search(x) for x in recent) and not ASKC.search(' '.join(recent[-3:])): g = 'X'; flags.append('ดูเป็นนักเรียนแล้ว (ถามเรื่องไฟล์/ลิงก์เข้าเรียน)')
     elif any(REGD.search(x) for x in recent): g = 'X'; flags.append('ลูกค้าบอกว่าสมัครแล้ว (เช็กชื่อในระบบ)')
     elif any(DECLINE.search(x) for x in recent): g = 'X'; flags.append('ลูกค้าปฏิเสธ/ขอคิดก่อน')
+    elif softno([x for x in recent if real(x)]): g = 'X'; flags.append('ลูกค้าบอกยังไม่สมัครรอบนี้')
     elif 'ชวนไปคุย LINE' in flags: g = 'X'
     elif fu_open and end - fus[-1] < FU_DUE: g = 'F'
+    elif fu_open and len(fus) >= FU_MAX: g = 'X'; flags.append('ตามครบ %d รอบแล้ว ลูกค้าไม่ตอบ' % len(fus))
     else:
         g = 'A' if hot else 'B'
         if fu_open: due = 1
@@ -343,7 +386,7 @@ def judge_sp(ms, end, extra=None, cut=None):
     if not r: return r, g
     ms2 = [x for x in ms if x[0] <= cut] if cut is not None else ms
     if any(x[1] != 0 and sample_at(x[0], x[2]) for x in ms2): return None, 'sampled'
-    if any(SLIP.search(x[2]) for x in ms2): return None, 'paidbefore'
+    if paid_idx(ms2): return None, 'paidbefore'
     if r['lastc_m'] < SP_FROM: return None, 'before'
     return r, g
 

@@ -138,7 +138,7 @@ def outcome(lst, st, e, t_in, t_end):
     if lst in ('sp', 'np'):
         if w == 'sampled': return 'smp'
         if w == 'quoted':
-            return 'paid' if any(bp.SLIP.search(x[2]) for x in e['m'] if t_in < x[0] <= t_end) else 'sum'
+            return 'paid' if any(t_in < e['m'][i][0] <= t_end for i in bp.paid_idx(e['m'])) else 'sum'   # 13 ธ.ค. 2026: + ฟอร์มลงทะเบียน
         if w in ('paidbefore', 'reg'): return 'paid'
         if w == 'waiting': return 'cus'
         if r is None: return 'x'
