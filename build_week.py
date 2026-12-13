@@ -114,11 +114,13 @@ def J_np(ms, cut, e, ch):
 
 def J_pay(ms, cut, e, ch):
     bp.NEW = True; bp.PAYSMP = True
+    bp.CH = ch
     return bp.judge(ms, cut, e, cut)
 
 
 def J_pz(ms, cut, e, ch):
     bp.NEW = True; bp.PAYSMP = False
+    bp.CH = ch
     return bp.judge(ms, cut, e, cut)
 
 

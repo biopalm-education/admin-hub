@@ -30,6 +30,10 @@ def _load(name):
 
 T = _load('mk_tnfu')        # TAGS, STATUS, SKIP_TAGS, clean
 C = _load('convert')        # OWN (assignedBizId → ชื่อแอดมิน)
+# 13 ธ.ค. 2026 (ผู้ใช้อนุมัติ): ห้องที่ลูกค้ากดปุ่มอย่างเดียว ไม่เคยพิมพ์เองในปีนี้ + มีแท็กสถานะ = ครบ ไม่ต้องโน้ต (กลุ่ม Tb นับรวม done)
+#   "พิมพ์เอง" ใช้ real() ชุดเดียวกับรายการ Follow up (build_pay.py) — ปุ่ม/สติกเกอร์/รูป/ทักทายสั้น ๆ ไม่นับ
+_bps = importlib.util.spec_from_file_location('build_pay', os.path.join(HERE, '..', '..', 'build_pay.py'))
+BP = importlib.util.module_from_spec(_bps); _bps.loader.exec_module(BP)
 TZ = datetime.timezone(datetime.timedelta(hours=7))
 UTC = datetime.timezone.utc
 
@@ -53,10 +57,13 @@ def universe(src):
         mo = os.path.basename(p)[5:12]
         if mo[:4] != year:
             continue
-        for r in json.load(open(p, encoding='utf-8'))['rooms']:
+        f = json.load(open(p, encoding='utf-8')); tx = BP.tx_of(f['dict'])
+        for r in f['rooms']:
             u = U.get(r['id'])
+            typed = bool(u and u.get('typed')) or any(m[1] == 'C' and BP.real(str(tx(m[2])).strip()) for m in r.get('tr') or [])
             U[r['id']] = dict(name=r.get('n') or '', own=r.get('ow') or '', mo=mo, tg=r.get('tg') or [],
-                              first=u['first'] if u else mo, f=u['f'] if u else (r.get('f') or ''))
+                              first=u['first'] if u else mo, f=u['f'] if u else (r.get('f') or ''), typed=typed)
+        del f
     return U, year
 
 
@@ -168,10 +175,12 @@ def main(src, paths, dry=False, verbose=True):
             bump['tag_changed'] += 1
             bump['tag_changed_upd_after'] += ta[2] >= ms0
         grp = ('T' if has_tag else 'x') + ('N' if has_note else 'x')
+        if grp == 'Tx' and not u.get('typed'):
+            grp = 'Tb'                          # กดปุ่มอย่างเดียว + มีแท็กสถานะ = ครบ
         g[grp] += 1
         old_g = p[5] if p else ('TN' if cid in old_uni else 'new')
         trans[(old_g, grp)] += 1
-        if grp == 'TN':
+        if grp in ('TN', 'Tb'):
             continue
         if grp != 'xN':
             nd = nt = ''
@@ -189,7 +198,7 @@ def main(src, paths, dry=False, verbose=True):
         print(json.dumps(rep, ensure_ascii=False, indent=1))
     if not dry:
         A['tnfu'] = dict(stamp=rep['new_stamp'], stampUtc=st1.isoformat().replace('+00:00', 'Z'), rooms=out,
-                         tot=len(U), done=g['TN'], status=list(T.STATUS))
+                         tot=len(U), done=g['TN'] + g['Tb'], btn_ok=g['Tb'], status=list(T.STATUS))
         json.dump(A, open(aggp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         if verbose:
             print('เขียน agg.tnfu แล้ว · ณ', rep['new_stamp'])

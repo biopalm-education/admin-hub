@@ -80,6 +80,10 @@ SOFTNO = re.compile(r'(?:ยัง|จะ|ขอ)\s?ไม่(?:ขอ)?(?:เ�
 def softno(lines):
     return any(SOFTNO.search(x) and not QUEST_SOFT.search(x) for x in lines[-2:])
 FU_MAX = 2              # 13 ธ.ค. 2026 (preview): ตามครบกี่รอบแล้วลูกค้ายังเงียบ (ครบ FU_DUE หลังรอบสุดท้าย) -> ปิดอัตโนมัติเป็น "ตามครบแล้ว"
+FU_MAX_PAY = {'line': 3}   # 13 ธ.ค. 2026 (ผู้ใช้อนุมัติ): รายการ "ส่งสรุปยอดแล้ว รอโอน" ของ LINE ตามได้ 3 รอบ — ข้อมูลทั้งปีตามรอบ 3 แล้วโอน 7/65 (11%)
+                           # หมวดอื่น/ช่องทางอื่นรอบ 3 ได้ผล 1–2% คง FU_MAX · หน้าเว็บมีเลขเดียวกันที่ปุ่ม "ตามแล้ว" (app.html puFuMax)
+CH = None                  # ช่องทางที่กำลังคิด — finish*/build_week ตั้งก่อนเรียก judge()
+def fu_max_pay(): return FU_MAX_PAY.get(CH, FU_MAX)
 TOLINE = re.compile(r'line\.me|lin\.ee|@biopalm|แอด\s?ไลน์|ทัก\s?ไลน์|ทาง\s?ไลน์|ทาง\s?LINE|แอด\s?LINE|ทัก\s?LINE', re.I)
 DECLINE = re.compile(r'ไม่สนใจ|ไม่เอา|ไม่ต้องส่ง|ไม่ต้องการ|ยกเลิก|หยุดส่ง|เลิกส่ง|ส่งผิด|ทักผิด|กดผิด|ขอคิดดูก่อน|ไว้ก่อน|แพง|ขอบคุณ.*ไม่')
 SYS = re.compile(r'^\x01|Facebook สร้างแชทนี้ขึ้น|คุณกำลังตอบกลับความคิดเห็น|replied to a post|ได้ตอบกลับโพสต์|ตอบกลับโฆษณา$|^ตั้งระยะข้อมูลลูกค้า')
@@ -197,7 +201,7 @@ def judge(ms, end, extra=None, cut=None):
     elif 'ชวนไปคุย LINE' in flags and (not creal or any(MOVED.search(x[2]) for x in cafter)): g = 'X'
     elif ball == 'c': g = 'R'
     elif fu_open and end - fus[-1] < FU_DUE: g = 'F'
-    elif fu_open and len(fus) >= FU_MAX: g = 'X'; flags.append('ตามครบ %d รอบแล้ว ลูกค้าไม่ตอบ' % len(fus))
+    elif fu_open and len(fus) >= fu_max_pay(): g = 'X'; flags.append('ตามครบ %d รอบแล้ว ลูกค้าไม่ตอบ' % len(fus))
     else:
         g = ('B' if creal else 'A') if NEW else ('A' if bill else ('B' if creal else 'C'))   # NEW: every quote is a summary card
         if fu_open: due = 1
@@ -217,6 +221,7 @@ OLD = collections.defaultdict(collections.Counter)   # quotes older than 90 days
 FLOW = collections.defaultdict(dict)
 FUSTAT = collections.defaultdict(collections.Counter)
 def finish(th, end, ch, out, stat):
+    global CH; CH = ch
     now = {}
     for tid, e in th.items():
         e['m'].sort(key=lambda x: x[0])
@@ -338,6 +343,7 @@ def judge_np(ms, end, extra=None, cut=None, need_smp=None):
 
 NPOLD = collections.defaultdict(collections.Counter); NPFLOW = collections.defaultdict(dict); NPSTAT = collections.defaultdict(collections.Counter)
 def finish_np(th, end, ch, out):
+    global CH; CH = ch
     now = {}
     for tid, e in th.items():
         r, why = judge_np(e['m'], end, e)
@@ -392,6 +398,7 @@ def judge_sp(ms, end, extra=None, cut=None):
 
 SPOLD = collections.defaultdict(collections.Counter); SPFLOW = collections.defaultdict(dict); SPSTAT = collections.defaultdict(collections.Counter)
 def finish_sp(th, end, ch, out):
+    global CH; CH = ch
     now = {}
     for tid, e in th.items():
         r, why = judge_sp(e['m'], end, e)

@@ -145,6 +145,36 @@ def fetch_line_raw(days=21,cap=4):
         open(f'{LNR_DIR}/{i:02d}.json.gz','wb').write(body); n+=1
     return n
 
+REG_DIR='/tmp/regforms_in'
+REG_ACCOUNT=(os.environ.get('COMPOSIO_REG_ACCOUNT') or 'googledrive_shame-pita').strip()   # Drive ของ admin@biopalmedu.com
+def fetch_regforms(n=3):
+    """13 ธ.ค. 2026: ชีตคำตอบฟอร์มลงทะเบียน "Qn_YYYY_สมัครเรียน Onsite & Online (Responses)" (ฟอร์มใหม่ทุกไตรมาส)
+    `n` ไตรมาสล่าสุด → export xlsx ลง REG_DIR ให้ tools/followup_1213/regcheck.py · อ่านอย่างเดียว ไม่แก้ชีต
+    มีข้อมูลส่วนตัวนักเรียน — เก็บใน /tmp นอก repo เท่านั้น · log ไม่พิมพ์ชื่อไฟล์/รหัสไฟล์ (repo public)"""
+    subprocess.run(['bash','-lc',f'rm -rf {REG_DIR} && mkdir -p {REG_DIR}'],check=True)
+    q="name contains 'สมัครเรียน Onsite & Online (Responses)' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false"
+    res,err=run_composio_tool('GOOGLEDRIVE_FIND_FILE',{'q':q,'pageSize':50,'fields':'files(id,name)'},account=REG_ACCOUNT)
+    if err: raise RuntimeError('ค้น Drive ไม่ได้: '+str(err)[:120])
+    pick={}
+    for d in _walk(res):
+        m=re.match(r'^Q([1-4])_(20\d\d)_สมัครเรียน Onsite & Online \(Responses\)$',str(d.get('name') or '').strip())
+        if m and d.get('id'): pick[(int(m.group(2)),int(m.group(1)))]=d['id']
+    k=0
+    for (y,qq) in sorted(pick,reverse=True)[:n]:
+        r2,e2=run_composio_tool('GOOGLEDRIVE_DOWNLOAD_FILE',{'fileId':pick[(y,qq)],
+                                'mime_type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'},account=REG_ACCOUNT)
+        if e2: log('ดาวน์โหลดชีตฟอร์มลงทะเบียน Q%d/%d ไม่ได้'%(qq,y)); continue
+        url=None
+        for d in _walk(r2):
+            for kk in ('s3url','s3_url','s3Url','download_url'):
+                if isinstance(d.get(kk),str) and d[kk].startswith('http'): url=d[kk]; break
+            if url: break
+        if not url: log('ชีตฟอร์มลงทะเบียน Q%d/%d ไม่มีลิงก์ดาวน์โหลด'%(qq,y)); continue
+        body=requests.get(url,timeout=300).content
+        if body[:2]!=b'PK': log('ชีตฟอร์มลงทะเบียน Q%d/%d ไม่ใช่ xlsx'%(qq,y)); continue
+        open(f'{REG_DIR}/Q{qq}_{y}.xlsx','wb').write(body); k+=1
+    return k
+
 # ---------- repo ----------
 def prepare_repo():
     tok=open('/tmp/gh_token.txt').read().strip(); sec=open('/tmp/admin_secret.txt').read().strip()
@@ -645,6 +675,20 @@ def run_refresh(months, push=True):
         log('ไฟล์ดิบ LINE จาก Drive ไม่สำเร็จ',type(e).__name__,str(e)[:160])
     finally:
         subprocess.run(['bash','-lc',f'rm -rf {LNR_DIR}'])
+    # regcheck.py (13 ธ.ค. 2026 · ผู้ใช้อนุมัติ): รายการ "ส่งสรุปยอดแล้ว ยังไม่โอน" ที่เจอชื่อในชีตฟอร์มลงทะเบียน → ติดป้าย "เช็กยอด"
+    # (ไม่ย้ายหมวดเอง) · อ่าน Drive ของ admin@ อย่างเดียว · พลาดแล้วไม่หยุดรอบอัปเดต · log มีแต่ตัวเลข
+    try:
+        n=fetch_regforms()
+        log('ชีตฟอร์มลงทะเบียนจาก Drive',n,'ไฟล์')
+        if n:
+            r=subprocess.run(['bash','-lc',f'cd {REPO} && timeout 600 python3 tools/followup_1213/regcheck.py {REG_DIR}/*.xlsx --apply 2>&1|tail -2'],capture_output=True,text=True)
+            log('regcheck.py',r.stdout.strip()[-500:])
+            m=re.search(r'ติดป้าย (\d+) แถว',r.stdout)
+            if m and int(m.group(1)): linknote.append('เช็กฟอร์มลงทะเบียน %s ห้อง'%m.group(1))
+    except Exception as e:
+        log('ชีตฟอร์มลงทะเบียนไม่สำเร็จ',type(e).__name__,str(e)[:160])
+    finally:
+        subprocess.run(['bash','-lc',f'rm -rf {REG_DIR}'])
     if not push: return done
     msg='อัปเดตอัตโนมัติ %s (%s)'%(dt.datetime.now(TH).strftime('%d/%m %H:%M'),', '.join(done))+(' · '+' · '.join(linknote) if linknote else '')
     r=subprocess.run(['bash','-lc',f'cd {REPO} && sh deploy.sh "{msg}" 2>&1|tail -3'],capture_output=True,text=True)
