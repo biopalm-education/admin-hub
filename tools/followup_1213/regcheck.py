@@ -12,7 +12,7 @@
 
 จับคู่ยังไง (ฟอร์มต้องส่งหลังการ์ดสรุปยอดใบแรกของรอบ −1 วัน และไม่เกิน 60 วัน):
   แน่น     เบอร์โทร / อีเมลที่ลูกค้าพิมพ์ในแชท ตรงกับฟอร์ม · หรือชื่อแชทตรงทั้งชื่อและนามสกุลในฟอร์ม
-  กลาง     ชื่อแชทตรงบางส่วน (ชื่อ / นามสกุล / ชื่อเล่น / อีเมล / Line ID) + รหัสคอร์ส G### ในการ์ดตรงกับฟอร์ม
+  กลาง     ชื่อแชทตรงบางส่วน (ชื่อ / นามสกุล / ชื่อเล่น / อีเมล / Line ID) + รหัสคอร์ส G### ในการ์ดตรงกับฟอร์ม และเข้าได้แถวเดียว
   อ่อน     ชื่อตรงบางส่วนอย่างเดียว — นับในรายงาน ไม่ติดป้าย
 ข้อจำกัด: ชื่อ FB มักเป็นชื่อผู้ปกครองหรือภาษาอังกฤษ ส่วนฟอร์มเป็นชื่อนักเรียนภาษาไทย → จับได้ไม่ครบ (ตัวเลขนี้คือขั้นต่ำของความพลาด)
 log พิมพ์แต่ตัวเลข (repo public) · ห้าม commit ไฟล์ฟอร์มหรือไฟล์ --out
@@ -150,7 +150,8 @@ def unpaid_rounds(TH):
 
 
 def match(u, F):
-    best = None
+    """คืน (rank, ระดับ, แถวฟอร์ม, เหตุผล) ที่ดีที่สุด · ชื่อบางส่วน+รหัสคอร์สที่เข้าได้หลายแถว = อ่อน (กันจับผิดคน)"""
+    cand = []
     for f in F:
         if not (u['t0'] - WIN_BEFORE <= f['t'] <= u['t0'] + WIN_AFTER): continue
         why = []
@@ -158,15 +159,18 @@ def match(u, F):
         if u['emails'] & f['emails']: why.append('อีเมล')
         full = bool(f['first'] and f['last'] and (f['first'] + f['last'] == u['nflat'] or
                                                     (f['first'] in u['ntok'] and f['last'] in u['ntok'])))
-        part = bool(u['ntok'] & (f['ftok'] | f['ntok'])) or any(len(t) >= 4 and (any(t in l for l in f['eloc']) or (f['line'] and t in f['line'])) for t in u['ntok'])
+        part = bool(u['ntok'] & (f['ftok'] | f['ntok'])) or any(len(t) >= 5 and (any(t in l for l in f['eloc']) or (f['line'] and t in f['line'])) for t in u['ntok'])
         course = bool(u['codes'] & f['codes'])
-        if why or full: lvl = 'แน่น'; why += ['ชื่อ-นามสกุล'] if full else []
-        elif part and course: lvl = 'กลาง'; why += ['ชื่อบางส่วน', 'รหัสคอร์ส']
-        elif part: lvl = 'อ่อน'; why += ['ชื่อบางส่วน']
+        if why or full: rank, lvl = 3, 'แน่น'; why += ['ชื่อ-นามสกุล'] if full else []
+        elif part and course: rank, lvl = 2, 'กลาง'; why += ['ชื่อบางส่วน', 'รหัสคอร์ส']
+        elif part: rank, lvl = 1, 'อ่อน'; why += ['ชื่อบางส่วน']
         else: continue
-        rank = {'แน่น': 3, 'กลาง': 2, 'อ่อน': 1}[lvl]
-        if not best or rank > best[0] or (rank == best[0] and abs(f['t'] - u['t0']) < abs(best[2]['t'] - u['t0'])):
-            best = (rank, lvl, f, why)
+        cand.append((rank, lvl, f, why))
+    if not cand: return None
+    cand.sort(key=lambda c: (-c[0], abs(c[2]['t'] - u['t0'])))
+    best = cand[0]
+    if best[0] == 2 and sum(1 for c in cand if c[0] == 2) > 1:
+        best = (1, 'อ่อน', best[2], best[3] + ['เข้าได้หลายแถว'])
     return best
 
 
