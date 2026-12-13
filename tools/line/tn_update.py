@@ -32,7 +32,9 @@ T = _load('mk_tnfu')        # TAGS, STATUS, SKIP_TAGS, clean
 C = _load('convert')        # OWN (assignedBizId → ชื่อแอดมิน)
 # 13 ธ.ค. 2026 (ผู้ใช้อนุมัติ): ห้องที่ลูกค้ากดปุ่มอย่างเดียว ไม่เคยพิมพ์เองในปีนี้ + มีแท็กสถานะ = ครบ ไม่ต้องโน้ต (กลุ่ม Tb นับรวม done)
 #   "พิมพ์เอง" ใช้ real() ชุดเดียวกับรายการ Follow up (build_pay.py) — ปุ่ม/สติกเกอร์/รูป/ทักทายสั้น ๆ ไม่นับ
-_bps = importlib.util.spec_from_file_location('build_pay', os.path.join(HERE, '..', '..', 'build_pay.py'))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+if ROOT not in sys.path: sys.path.insert(0, ROOT)          # build_pay import stage_rules ที่ root ของ repo
+_bps = importlib.util.spec_from_file_location('build_pay', os.path.join(ROOT, 'build_pay.py'))
 BP = importlib.util.module_from_spec(_bps); _bps.loader.exec_module(BP)
 TZ = datetime.timezone(datetime.timedelta(hours=7))
 UTC = datetime.timezone.utc
