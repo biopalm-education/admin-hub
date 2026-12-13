@@ -55,7 +55,7 @@ def main():
     agg = json.load(open('src/agg.json', encoding='utf-8')); END = {'fb': agg.get('v4end'), 'ig': agg.get('v4end')}; del agg
     END['line'] = int((datetime.datetime.strptime(F['lend'], '%Y-%m-%d %H:%M') - B.T0).total_seconds() // 60)
     TH = load()
-    B.NEW = True; B.PAYSMP = None; B.FU_MAX = 99         # อ่านสถานะดิบ ไม่ให้กฎปิดเองทำงาน
+    B.NEW = True; B.PAYSMP = None; B.FU_MAX = 99; B.FU_MAX_PAY = {}   # อ่านสถานะดิบ ไม่ให้กฎปิดเองทำงาน
     KS = (1, 2, 3, 4)
     res = {ch: {k: collections.Counter() for k in KS} for ch in TH}
     old = {ch: collections.Counter() for ch in TH}
