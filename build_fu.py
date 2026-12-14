@@ -260,7 +260,12 @@ day = stamp(END)[:10]
 def heads_ln(L):   # LINE: almost every room has met an admin, so the headline counts include those rooms
     z = [r for r in L if r[15] != 'C']
     return [sum(1 for r in z if 7 <= r[3] < 30), sum(1 for r in z if r[3] >= 30)]
-hist = [h for h in hist if h[0] != day] + [[day] + heads(FB) + heads(IG) + heads_ln(LN)]
+# 14 ธ.ค. 2026: ต่อท้ายจำนวนกอง 90+ วัน [fb90, ig90, ln90] (ช่อง 7–9) ให้การ์ด 30–89 วันเทียบรอบก่อนได้
+#   (การ์ด "ปลุกครั้งเดียว" แยก 90+ ออกจาก 30+ · ช่อง 2/4/6 ยังเป็น 30+ รวม 90+ เหมือนเดิม — แถวเก่าไม่ต้องแปลง)
+def h90(L, ln=False):
+    z = [r for r in L if r[15] != 'C'] if ln else [r for r in L if not r[12] and r[2] != 'give' and r[15] != 'C']
+    return sum(1 for r in z if r[3] >= 90)
+hist = [h for h in hist if h[0] != day] + [[day] + heads(FB) + heads(IG) + heads_ln(LN) + [h90(FB), h90(IG), h90(LN, True)]]
 hist = sorted(hist)[-120:]
 
 COLS = ['tid', 'name', 'kind', 'wait', 'first', 'last', 'week', 'n', 'said', 'tags', 'auto', 'nauto', 'prior', 'src', 'mo', 'q',
