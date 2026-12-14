@@ -412,6 +412,8 @@ body{background:
 .fumb.pay[aria-pressed="true"] .ic{background:var(--warn-bar);color:var(--ink)}
 .fumb:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
 .fucards.c3{grid-template-columns:repeat(3,minmax(0,1fr))} @media(max-width:760px){.fucards.c3{grid-template-columns:1fr}}
+.fucards.c4{grid-template-columns:repeat(4,minmax(0,1fr))} @media(max-width:1000px){.fucards.c4{grid-template-columns:repeat(2,minmax(0,1fr))}} @media(max-width:620px){.fucards.c4{grid-template-columns:1fr}}
+.fucard.wake{border-color:#AFA9EC} .fucard.wake .v{color:#534AB7}
 .fucur{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:2px 0 16px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--leaf);border-radius:12px;box-shadow:var(--shadow)}
 .fucur.pay{border-left-color:var(--warn)}.fucur.np{border-left-color:#6b8fd6}
 .fucur .ic{font-size:22px;line-height:1}
@@ -2794,7 +2796,7 @@ function ovSet(o,st,why,by){const k=ovKey(CH,o.ovtid||o.tid,o.ovlast||o.last);
 function fuRows(){ if(!FU)return [];
  return (FU[CH]||[]).map(r=>{const o={tid:r[0],name:r[1],type:r[2],kind:r[15]||'A',auto0:r[15]||'A',wait:r[3],first:r[4],last:r[5],week:r[6],n:r[7],said:r[8],tags:r[9]||[],auto:r[10],nauto:r[11],prior:r[12],src:r[13],mo:r[14],owner:r[16]||'',reg:r[17]||0,admins:r[18]||[]};
   const ov=OV[ovKey(CH,o.tid,o.last)];if(ov){o.ov=ov;if(ov.st==='skip'&&/^ตอบแล้ว/.test(ov.why||''))o.kind='D';else if(ov.st==='skip')o.kind='C';else if(ov.st==='follow'&&o.kind==='C')o.kind='A';}return o;});}
-function fuInB(o,b){return b==='all'?true:(b==='7'?(o.wait>=7&&o.wait<30):(b==='30'?o.wait>=30:o.wait<7));}
+function fuInB(o,b){return b==='all'?true:(b==='7'?(o.wait>=7&&o.wait<30):(b==='30'?(o.wait>=30&&o.wait<90):(b==='90'?o.wait>=90:o.wait<7)));}
 function fuInG(o,g){if(o.kind==='D'||g==='done')return o.kind==='D'&&g==='done';return g==='skip'?o.kind==='C':(o.kind!=='C'&&(g==='both'||(g==='prior'?!!o.prior:!o.prior)));}
 function fuBase(g){return fuRows().filter(o=>o.type!=='give'&&fuInG(o,g||FU_G));}
 function fuFilt(skipWeek){const q=FU_Q.trim().toLowerCase();
@@ -2814,7 +2816,7 @@ function fuExport(){const rows=fuFilt(false);
   fuWeek(o.week),o.first,o.last,o.n,o.said,o.tags.join(' · '),FU_KN[o.kind]||o.kind,String(o.auto||'').replace(/\n+/g,' '),o.prior?'Y':'',
   CH==='line'?('LINE · ผู้ดูแล '+(o.owner||'-')+(o.reg?' · แท็กสมัครแล้ว':'')):(o.src==='ad'?'โฆษณา':(o.src==='comment'?'คอมเมนต์':'ทักเอง')),fuLink(o)||'',o.ov?((o.ov.st==='skip'?'ไม่ต้องตาม':'กลับมาตาม')+(o.ov.why?' · '+o.ov.why:'')+(o.ov.by?' · '+o.ov.by:'')):'','','','']);
  const end=FU?FU.end.slice(0,10):'';
- downloadCSV('followup-'+(CH==='ig'?'instagram':(CH==='line'?'line':'facebook'))+(FU_O?'-'+FU_O:'')+'-'+FU_GN[FU_G].replace(/[^฀-๿a-zA-Z0-9]+/g,'')+'-'+(FU_B==='30'?'ค้าง30วันขึ้นไป':(FU_B==='all'?'ทุกช่วง':'ค้าง7-29วัน'))+(FU_W?'-สัปดาห์'+FU_W:'')+(FU_K!=='all'?'-'+FU_KN[FU_K]:'')+'-'+end+'.csv',out);}
+ downloadCSV('followup-'+(CH==='ig'?'instagram':(CH==='line'?'line':'facebook'))+(FU_O?'-'+FU_O:'')+'-'+FU_GN[FU_G].replace(/[^฀-๿a-zA-Z0-9]+/g,'')+'-'+(FU_B==='30'?'ค้าง30-89วัน':(FU_B==='90'?'ปลุกครั้งเดียว-90วันขึ้นไป':(FU_B==='all'?'ทุกช่วง':(FU_B==='0'?'ยังไม่ถึง7วัน':'ค้าง7-29วัน'))))+(FU_W?'-สัปดาห์'+FU_W:'')+(FU_K!=='all'?'-'+FU_KN[FU_K]:'')+'-'+end+'.csv',out);}
 let FU_L=[];
 function fuOvCtl(o,i){
  if(o.kind==='D')return `<div class="fuov">✓ กดตอบแล้ว${o.ov&&o.ov.by?' โดย '+esc(o.ov.by):''}<br><span class="nsm">รอบ 05:00 จะเช็กจากแชทจริงอีกครั้ง</span><button class="fuovb" data-ovi="${i}" data-ovst="clear">ยกเลิก</button></div>`;
@@ -3314,9 +3316,13 @@ async function renderFU(){
  const card=(b,cls,lab,v,sub,d)=>`<button class="fucard ${cls}" data-fub="${b}" aria-pressed="${FU_B===b}"><span class="lab">${lab}</span><span class="v">${nf(v)}</span><span class="s">${sub}</span>${d?'<span class="d">'+d+'</span>':''}</button>`;
  const noD=FU_G!==histG||FU_O;
  const gl=FU_G==='skip'?'ไม่ต้องตาม':'ไม่มีแอดมินตอบ';
- const cards=fuModeBar()+`<div class="fucards">`+
+ const c90=base.filter(o=>fuInB(o,'90')).length;
+ const i90=CH==='ig'?8:(LN?9:7), p30=prevH&&prevH[i90]!=null&&prevH[hi+1]!=null?prevH[hi+1]-prevH[i90]:null;
+ const cards=fuModeBar()+`<div class="fucards c4">`+
+  card('0','',gl+' · ยังไม่ถึง 7 วัน',c0,'ลูกค้าทักล่าสุดไม่ถึง 7 วัน · ตอบตอนนี้ก่อนหลุดเข้ากอง 7 วัน','')+
   card('7','warn',gl+' · 7–29 วัน',c7,'ลูกค้าทักล่าสุดเมื่อ 7–29 วันก่อน · ยังตามได้ทัน',noD?'':dd(c7,prevH&&prevH[hi]))+
-  card('30','risk',gl+' · 30 วันขึ้นไป',c30,(FU_G==='skip'?'':'เป้าหมาย = 0 · ')+(LN?'ตอบแล้วแชทจะหายเมื่อดึงข้อมูล LINE เดือนถัดไป':'ตอบแล้วแชทจะหายจากรายการในรอบอัปเดตถัดไป'),noD?'':dd(c30,prevH&&prevH[hi+1]))+
+  card('30','risk',gl+' · 30–89 วัน',c30,(FU_G==='skip'?'':'เป้าหมาย = 0 · ')+(LN?'ตอบแล้วแชทจะหายเมื่อดึงข้อมูล LINE เดือนถัดไป':'ตอบแล้วแชทจะหายจากรายการในรอบอัปเดตถัดไป'),noD?'':dd(c30,p30))+
+  card('90','wake',gl+' · '+(FU_G==='skip'?'90 วันขึ้นไป':'ปลุกครั้งเดียว (90 วันขึ้นไป)'),c90,FU_G==='skip'?'ลูกค้าทักล่าสุดเกิน 90 วัน':'ลูกค้ารอเกิน 90 วัน · ส่งข้อความปลุกครั้งเดียวเป็นชุด แอดมินตอบแล้วแชทออกจากรายการเอง · ไม่ย้ายออกอัตโนมัติ (ปีนี้ไปตอบหลัง 90 วันแล้วยังปิดได้ 8 ห้อง)','')+
   `</div>${fuFlow()}${fuStatus()}<p class="note fusm">ตัวเลขในการ์ด = กลุ่ม <b>${FU_GN[FU_G]}</b> · ยังไม่ถึง 7 วัน ${nf(c0)} แชท (ยังไม่เข้ารายการ) · ${ngive?'ไม่นับแชท Giveaway '+nf(ngive)+' แชท (บอทส่งของแถมให้แล้ว ไม่ต้องตาม) · ':''}${LN?'LINE เกือบทุกห้องเคยคุยกับแอดมิน จึงเริ่มที่ “รวมสองกลุ่ม”':''}</p>`+
   (LN?`<p class="note fusm lnwarn">⚠️ LINE OA ดึงข้อมูลเดือนละครั้ง (ไม่มีรอบอัปเดตรายวัน) · ข้อมูลชุดนี้ถึง <b>${endT}</b> · “ค้างมาแล้ว” นับถึงวันนั้น ไม่ใช่วันนี้ · ห้องที่แอดมินตอบหลังวันนั้นแล้วจะยังอยู่ในรายการจนกว่าจะดึงเดือนถัดไป — กดเปิดแชทเช็กก่อนตามทุกครั้ง</p>`:'');
 
@@ -3354,7 +3360,7 @@ async function renderFU(){
  if(LN){const oc={};for(const o of fuBase().filter(o=>fuInB(o,FU_B)))oc[o.owner||'-']=(oc[o.owner||'-']||0)+1;
   const os=Object.keys(oc).sort((a,b)=>oc[b]-oc[a]);
   ownRow=`<div class="chips fuown"><span class="nsm">แอดมินผู้ดูแลห้อง:</span> <button class="chip" data-fuo="" aria-pressed="${!FU_O}">ทุกคน</button>${os.map(n=>`<button class="chip" data-fuo="${esc(n)}" aria-pressed="${FU_O===n}">${esc(n)} ${nf(oc[n])}</button>`).join('')}</div>`;}
- const bl=FU_B==='all'?'ทุกช่วงเวลา':(FU_B==='30'?'ค้าง 30 วันขึ้นไป':'ค้าง 7–29 วัน');
+ const bl=FU_B==='all'?'ทุกช่วงเวลา':(FU_B==='30'?'ค้าง 30–89 วัน':(FU_B==='90'?'ปลุกครั้งเดียว (รอ 90 วันขึ้นไป)':(FU_B==='0'?'ยังไม่ถึง 7 วัน':'ค้าง 7–29 วัน')));
  const grp=`<div class="fugrp" role="group" aria-label="เลือกกลุ่มแชท"><span class="lab">กลุ่มแชท</span>`+
   ['never','prior','both','skip'].concat(fuRows().some(o=>o.kind==='D')||FU_G==='done'?['done']:[]).map(g=>`<button type="button" class="fug g-${g}" data-fug="${g}" aria-pressed="${FU_G===g}">${g==='done'?'✓ ':''}${FU_GN[g]} <b>${nf(gOf(g))}</b></button>`).join('')+`</div>`;
  const show=`<div class="fushow" id="fulist">กำลังดู <b>${FU_GN[FU_G]}</b> · ${bl}${FU_K!=='all'?' · '+FU_KN[FU_K]:''} · <b>${nf(L.length)}</b> แชท${FU_B==='all'?' <button class="chip" data-fub="7" aria-pressed="false">กลับไปดูค้าง 7–29 วัน</button>':''}</div>`;
@@ -3517,30 +3523,31 @@ let PU_GD={R:'ลูกค้าพิมพ์ถามหลังได้ส
  A:'ส่งสรุปยอด (รหัสคอร์ส + ยอด + เลขบัญชี) แล้ว ลูกค้ายังไม่ได้ตอบอะไร (หรือแค่ขอบคุณ/สติกเกอร์) — เหลือแค่โอน',
  B:'ลูกค้าคุยต่อหลังได้สรุปยอด แอดมินตอบแล้ว แล้วลูกค้าเงียบไป',
  C:'ส่งสรุปยอดไปแล้ว ลูกค้าไม่ได้ตอบอะไรเลย (หรือแค่ขอบคุณ/สติกเกอร์)',
- F:'แอดมินทักตามแล้วหลังลูกค้าเงียบ 12 ชม.ขึ้นไป (หรือกด “ตามแล้ว” เอง) และลูกค้ายังไม่ตอบ — ครบ 7 วันยังเงียบ แชทกลับไปรายการที่ต้องตามพร้อมป้าย “ครบกำหนดตามรอบถัดไป”',
- X:'ลูกค้าบอกว่าโอนแล้ว · ดูเป็นนักเรียนแล้ว · ปฏิเสธ/ขอคิดก่อน · ย้ายไปคุย LINE · หรือแอดมินย้ายเอง'};
+ F:'แอดมินทักตามแล้วหลังลูกค้าเงียบ 12 ชม.ขึ้นไป (หรือกด “ตามแล้ว” เอง) และลูกค้ายังไม่ตอบ — ครบ 7 วันยังเงียบ แชทกลับไปรายการที่ต้องตามพร้อมป้าย “ครบกำหนดตามรอบถัดไป” · ตามครบ 2 รอบ (LINE 3 รอบ) แล้วยังเงียบ 7 วัน = ปิดเคสให้อัตโนมัติ (ย้ายไป “ไม่ต้องตาม”)',
+ X:'ลูกค้าบอกว่าโอนแล้ว · ดูเป็นนักเรียนแล้ว · ปฏิเสธ/ขอคิดก่อน/บอกยังไม่สมัครรอบนี้ · ย้ายไปคุย LINE · ตามครบ 2 รอบ (LINE 3 รอบ) แล้วลูกค้าไม่ตอบ · หรือแอดมินย้ายเอง'};
 let PU_ORD=['R','A','B','C'];
-const PU_WHY=['โอนแล้ว / สมัครแล้ว (ทางอื่น)','ลูกค้าไม่สนใจแล้ว / ขอคิดก่อน','คุยต่อทางช่องทางอื่นแล้ว (LINE / โทร)','ถามกวน / ไม่ใช่ลูกค้า','อื่น ๆ'];
+const PU_WHY=['โอนแล้ว / สมัครแล้ว (ทางอื่น)','ตามแล้ว ยังไม่โอน · ปิดเคส','ลูกค้าไม่สนใจแล้ว / ขอคิดก่อน','คุยต่อทางช่องทางอื่นแล้ว (LINE / โทร)','ถามกวน / ไม่ใช่ลูกค้า','อื่น ๆ'];
 let PU_TODO=['R','A','B','C'], PU_KEY='pay';
 const PAYCFG={GN:PU_GN,GS:PU_GS,GD:PU_GD,ORD:PU_ORD,TODO:PU_TODO};
 const NPCFG={GN:{all:'ทั้งหมดที่ต้องตาม',A:'บอกชั้น/คอร์สแล้ว · ยังไม่สรุปยอด',B:'ถามเรื่องคอร์ส · ยังไม่สรุปยอด',F:'ตามแล้ว · รอลูกค้าตอบ',X:'ไม่ต้องตาม'},
  GS:{A:'บอกชั้น/คอร์สแล้ว',B:'ถามทั่วไป',F:'ตามแล้ว'},
  GD:{A:'ลูกค้าบอกชั้นเรียน (ม.1–6 / ป.4–6 / ซิ่ว) และถามเรื่องคอร์ส ราคา ตาราง หรือการสมัคร — ใกล้ตัดสินใจ ส่งสรุปยอดได้เลย',
   B:'ลูกค้าถามเรื่องคอร์สทั่วไป แอดมินตอบและส่งตัวอย่างแล้ว แต่ยังไม่มีใบสรุปยอดจากฝั่งเรา',
-  F:'แอดมินทักตามแล้วหลังลูกค้าเงียบ 12 ชม.ขึ้นไป (หรือกด “ตามแล้ว” เอง) และลูกค้ายังไม่ตอบ — ครบ 7 วันยังเงียบ แชทกลับไปรายการที่ต้องตามพร้อมป้าย “ครบกำหนดตามรอบถัดไป”',
-  X:'ลูกค้าบอกว่าโอนแล้ว · ดูเป็นนักเรียนแล้ว · ปฏิเสธ/ขอคิดก่อน · ย้ายไปคุย LINE · หรือแอดมินย้ายเอง'},
+  F:'แอดมินทักตามแล้วหลังลูกค้าเงียบ 12 ชม.ขึ้นไป (หรือกด “ตามแล้ว” เอง) และลูกค้ายังไม่ตอบ — ครบ 7 วันยังเงียบ แชทกลับไปรายการที่ต้องตามพร้อมป้าย “ครบกำหนดตามรอบถัดไป” · ตามครบ 2 รอบแล้วยังเงียบ 7 วัน = ปิดเคสให้อัตโนมัติ (ย้ายไป “ไม่ต้องตาม”)',
+  X:'ลูกค้าบอกว่าโอนแล้ว · ดูเป็นนักเรียนแล้ว · ปฏิเสธ/ขอคิดก่อน/บอกยังไม่สมัครรอบนี้ · ย้ายไปคุย LINE · ตามครบ 2 รอบแล้วลูกค้าไม่ตอบ · หรือแอดมินย้ายเอง'},
  ORD:['A','B'],TODO:['A','B']};
 /* sp = ยังไม่ส่งตัวอย่าง (30 ก.ย. 2026, build_pay.py judge_sp → FU.sp): np chats that never got a sample link, ส.ค.+ */
 const SPCFG={GN:{all:'ทั้งหมดที่ต้องส่งตัวอย่าง',A:'บอกชั้น/คอร์สแล้ว · ยังไม่ได้ตัวอย่าง',B:'ถามเรื่องคอร์ส · ยังไม่ได้ตัวอย่าง',F:'ตามแล้ว · รอลูกค้าตอบ',X:'ไม่ต้องตาม'},
  GS:{A:'บอกชั้น/คอร์สแล้ว',B:'ถามทั่วไป',F:'ตามแล้ว'},
  GD:{A:'ลูกค้าบอกชั้นเรียนและถามเรื่องคอร์สแล้ว — ส่งคลิปตัวอย่าง/ฟอร์มทดลองเรียนของคอร์สที่ตรงชั้นให้เลย',
   B:'ลูกค้าถามเรื่องคอร์สทั่วไป แอดมินตอบแล้ว แต่ยังไม่เคยส่งตัวอย่าง — ถามชั้นแล้วส่งตัวอย่างที่ตรง',
-  F:'แอดมินทักตามแล้วหลังลูกค้าเงียบ 12 ชม.ขึ้นไป (หรือกด “ตามแล้ว” เอง) และลูกค้ายังไม่ตอบ — ครบ 7 วันยังเงียบ แชทกลับไปรายการที่ต้องตามพร้อมป้าย “ครบกำหนดตามรอบถัดไป”',
-  X:'ลูกค้าบอกว่าโอนแล้ว · ดูเป็นนักเรียนแล้ว · ปฏิเสธ/ขอคิดก่อน · ย้ายไปคุย LINE · หรือแอดมินย้ายเอง'},
+  F:'แอดมินทักตามแล้วหลังลูกค้าเงียบ 12 ชม.ขึ้นไป (หรือกด “ตามแล้ว” เอง) และลูกค้ายังไม่ตอบ — ครบ 7 วันยังเงียบ แชทกลับไปรายการที่ต้องตามพร้อมป้าย “ครบกำหนดตามรอบถัดไป” · ตามครบ 2 รอบแล้วยังเงียบ 7 วัน = ปิดเคสให้อัตโนมัติ (ย้ายไป “ไม่ต้องตาม”)',
+  X:'ลูกค้าบอกว่าโอนแล้ว · ดูเป็นนักเรียนแล้ว · ปฏิเสธ/ขอคิดก่อน/บอกยังไม่สมัครรอบนี้ · ย้ายไปคุย LINE · ตามครบ 2 รอบแล้วลูกค้าไม่ตอบ · หรือแอดมินย้ายเอง'},
  ORD:['A','B'],TODO:['A','B']};
 const PAYM=()=>PU_KEY==='pay'||PU_KEY==='pz';     /* pay = สรุปจ่ายแล้ว (แนบตัวอย่าง) · pz = สรุปจ่ายแล้ว (ไม่แนบตัวอย่าง) — ข้อมูลรูปแบบเดียวกัน */
 const FUT={sp:'ยังไม่แนบตัวอย่าง',np:'แนบตัวอย่างแล้ว · ยังไม่สรุปจ่าย',pay:'แนบตัวอย่าง + สรุปจ่ายแล้ว · ยังไม่โอน',pz:'สรุปจ่ายแล้ว (ไม่แนบตัวอย่าง) · ยังไม่โอน'};
 function puSetMode(m){const C=m==='sp'?SPCFG:(m==='np'?NPCFG:PAYCFG);PU_KEY=['np','sp','pay','pz'].includes(m)?m:'pay';PU_GN=C.GN;PU_GS=C.GS;PU_GD=C.GD;PU_ORD=C.ORD;PU_TODO=C.TODO;}
+const puFuMax=K=>((K==='pay'||K==='pz')&&CH==='line')?3:2;   /* ต้องตรงกับ build_pay.FU_MAX / FU_MAX_PAY */
 function puRows(k){const K=k||PU_KEY;if(!FU||!FU[K])return [];
  return (FU[K][CH]||[]).map(r=>{const o={tid:r[0],name:r[1],g:r[2],g0:r[2],wait:r[3],q0:r[4],q1:r[5],last:r[6],lastc:r[7],bill:r[8],amt:r[9]||'',qt:r[10]||'',nq:r[11],
    said:r[12]||'',after:r[13]||'',ball:r[14],tags:r[15]||[],flags:r[16]||[],src:r[17]||'',owner:r[18]||'',week:r[19],
@@ -3551,7 +3558,7 @@ function puRows(k){const K=k||PU_KEY;if(!FU||!FU[K])return [];
    if(ov.st==='skip'&&/^ตอบแล้ว/.test(ov.why||'')){o.ansMan=1;if(o.g==='R')o.g='B';}
    else if(ov.st==='skip'&&/^ตามแล้ว/.test(ov.why||'')){        /* "ตามแล้ว (นอกแชท)": counts as followed for 7 days from the click */
     const age=(Date.now()-new Date(ov.at||0).getTime())/864e5;o.fuMan=1;
-    if(age<7&&o.g!=='X'&&o.g!=='R'){o.g='F';o.due=0;}else if(o.g!=='X'&&o.g!=='R'){o.g=o.bg==='F'?'C':o.bg;o.due=1;}}
+    if(age<7&&o.g!=='X'&&o.g!=='R'){o.g='F';o.due=0;}else if(o.g!=='X'&&o.g!=='R'){if((o.nfu||0)+1>=puFuMax(K)){o.g='X';o.flags=o.flags.concat(['ตามครบ '+((o.nfu||0)+1)+' รอบแล้ว ลูกค้าไม่ตอบ (รวมที่กดตามแล้ว)']);}else{o.g=o.bg==='F'?'C':o.bg;o.due=1;}}}
    else if(ov.st==='skip')o.g='X';else if(ov.st==='follow'&&o.g0==='X')o.g='C';}
   return o;});}
 function puInB(o,b){return b==='all'?true:(b==='1'?(o.wait>=1&&o.wait<7):(b==='7'?(o.wait>=7&&o.wait<30):(o.wait>=30&&o.wait<90)));}
@@ -3724,7 +3731,7 @@ let TNF_G='xx', TNF_T='', TNF_O='', TNF_Q='', TNF_PAGE=0, TNF_L=[];
 const TNF_GN={xx:'ไม่ได้ติดทั้งแท็กและโน้ต',Tx:'มีแท็ก แต่ไม่มีโน้ต',xN:'มีโน้ต แต่ไม่ได้ติดแท็ก',done:'✓ ทำแล้ว',skip:'ไม่ต้องทำ'};
 const TNF_GD={
  xx:'ห้องที่คุยกันแล้วแต่ยังไม่ได้ทำอะไรเลย — เข้าไปดูว่าลูกค้าคือใคร แล้วติดแท็กสถานะให้ก่อน',
- Tx:'ติดแท็กไว้แล้วแต่ยังไม่มีโน้ต — ที่ต้องรีบคือแท็ก “Q-สมัครแล้ว” เพราะสมัครแล้วแต่ไม่มีบันทึกว่าลงคอร์สอะไร',
+ Tx:'ติดแท็กไว้แล้วแต่ยังไม่มีโน้ต (ห้องที่ลูกค้ากดปุ่มอย่างเดียว ไม่ได้พิมพ์ ติดแท็กสถานะก็ครบ ไม่อยู่ในรายการนี้) — ที่ต้องรีบคือแท็ก “Q-สมัครแล้ว” เพราะสมัครแล้วแต่ไม่มีบันทึกว่าลงคอร์สอะไร',
  xN:'แอดมินเขียนโน้ตไว้แล้ว (หลายห้องบอกด้วยว่าลงคอร์สไหน) แต่ลืมติดแท็กสถานะ — อ่านโน้ตแล้วติดแท็กให้ตรง',
  done:'ห้องที่กดว่าทำแล้วในรอบข้อมูลปัจจุบัน · รอบดึง LINE ครั้งหน้าจะเช็กจากของจริงแล้วขึ้นว่า “ยืนยันแล้ว” หรือกลับเข้ารายการ',
  skip:'ห้องที่ตัดสินใจว่าไม่ต้องทำ พร้อมเหตุผล — อยู่ถาวรจนกว่าจะกดยกเลิก ดึงข้อมูลรอบใหม่ก็ไม่เด้งกลับ'};
@@ -3840,7 +3847,22 @@ function renderTN(){
   <table class="fulist"><thead><tr><th>ลูกค้า</th>${cols}<th>สถานะ</th><th>เปิดแชท · บันทึกผล</th></tr></thead><tbody>${rows||`<tr><td colspan="5">${empty}</td></tr>`}</tbody></table>
   <p class="nsm fuovnote">${OVURL?(OVERR?'⚠️ โหลดประวัติจากชีตกลางไม่สำเร็จ — การกดตอนนี้ยังไม่ถูกบันทึกส่วนกลาง':'บันทึกลงชีตกลางแล้ว ทุกคนในทีมเห็นเหมือนกัน'):'ตอนนี้บันทึกเฉพาะเครื่องนี้ (ยังไม่ได้เชื่อมชีตกลาง)'} · ต้องเลือกชื่อแอดมินทุกครั้งที่กด</p>
   <div class="pfoot"><span class="nsm">${nf(L.length)} ห้อง</span><button class="dlbtn fudl" id="tndl" type="button">⤓ ดาวน์โหลดรายการนี้ (CSV) · ${nf(L.length)} ห้อง</button><span class="fupager">${pager}</span></div></div>`;
- el.innerHTML=fuModeBar()+head+grp+warn+why+vernote+chips+list+store+help;
+ const ageD=Math.floor((Date.now()-new Date(D.stampUtc||now).getTime())/864e5);
+ const stale=ageD>=2?`<p class="tnlate">⏳ แท็ก/โน้ตชุดนี้ดึงเมื่อ <b>${esc(now)}</b> (${nf(ageD)} วันก่อน) — ห้องที่แอดมินติดแท็ก/เขียนโน้ตหลังเวลานั้น <b>ยังไม่หายจนกว่าจะดึง LINE รอบถัดไป</b> · ทำเสร็จแล้วกด <b>✓ ทำแล้ว</b> ห้องจะออกจากรายการทันที</p>`:'';
+ const guide=`<details class="fhelp tnguide" open><summary>คู่มือ: ทำแบบไหนห้องถึงหลุดจากรายการ (ใช้เทรนทีม)</summary>
+  <div class="tw"><table><thead><tr><th>กรณีในห้องแชท</th><th>แท็กสถานะที่ต้องติด</th><th>โน้ต</th><th>ตัวอย่าง</th></tr></thead><tbody>
+  <tr><td>ลูกค้ากดปุ่ม/เมนูอย่างเดียว ไม่พิมพ์ ไม่มีแอดมินคุย</td><td><b>Q-ถามกับระบบ</b></td><td>สั้น ๆ 1 บรรทัด เช่น “กดเมนูคอร์ส ม.ต้น ไม่พิมพ์ต่อ”</td><td>มีแค่แท็ก “แก๊งค์” = ยังนับว่าไม่ได้ติดแท็ก</td></tr>
+  <tr><td>ถามเรื่องคอร์ส ยังไม่ตัดสินใจ / ยังไม่โอน</td><td><b>Q-ยังไม่สมัคร</b> (+ แท็กคอร์สที่สนใจ)</td><td>ชั้น · คอร์ส · ติดอะไร · นัดตามเมื่อไหร่</td><td>มีแท็กแต่ไม่มีโน้ต = ยังค้างกลุ่ม ②</td></tr>
+  <tr><td>โอนแล้ว / ส่งฟอร์มลงทะเบียนแล้ว</td><td><b>Q-สมัครแล้ว</b> (เอา Q-ยังไม่สมัคร ออก)</td><td>ต้องมีรหัส <b>G</b> ของคอร์ส เช่น “G178 ม.4 เทอม 2 online” (G000 = เทป)</td><td>นับเป็นยอดลงทะเบียนจากโน้ตที่มีรหัส G</td></tr>
+  <tr><td>นักเรียนเดิมถามเรื่องลิงก์/ไฟล์/เข้าเรียน</td><td>ใช้แท็กเดิม <b>Q-สมัครแล้ว</b></td><td>ถ้ามีโน้ตแล้วไม่ต้องเพิ่ม</td><td>—</td></tr>
+  <tr><td>สแปม · ส่งผิด · คนในทีม · ทักครั้งเดียวไม่มีข้อมูล</td><td>ไม่ต้องติด</td><td>ไม่ต้อง</td><td>กด <b>ไม่ต้องทำ</b> + เลือกเหตุผล (ถาวร)</td></tr>
+  </tbody></table></div>
+  <ul class="nsm">
+   <li>นับเฉพาะแท็กสถานะ 3 ตัว (Q-สมัครแล้ว / Q-ยังไม่สมัคร / Q-ถามกับระบบ) · แท็ก “แก๊งค์” กับแท็กคอร์สอย่างเดียว <b>ไม่นับ</b> ว่าติดแท็กแล้ว</li>
+   <li>ต้องมี <b>ทั้งแท็กสถานะและโน้ตอย่างน้อย 1 ใบ</b> ห้องถึงหลุด — มีอย่างใดอย่างหนึ่งยังค้าง</li>
+   <li>ติดแท็ก/เขียนโน้ต <b>ไม่ได้ลบห้องออกจาก “แชทที่ยังไม่ตอบ”</b> — รายการนั้นหลุดเมื่อแอดมินพิมพ์ตอบหลังข้อความล่าสุดของลูกค้า (หรือกด ✓ ตอบแล้ว / ไม่ต้องตาม)</li>
+   <li>ข้อมูล LINE อัปเดตเมื่อดึง LINE รอบใหม่เท่านั้น (ไม่ใช่ทุกเช้าแบบ FB/IG)</li></ul></details>`;
+ el.innerHTML=fuModeBar()+head+stale+grp+warn+why+vernote+guide+chips+list+store+help;
  fuModeBind(el);
  el.querySelectorAll('[data-tng]').forEach(b=>b.addEventListener('click',()=>{TNF_G=b.dataset.tng;TNF_T='';TNF_PAGE=0;renderTN();}));
  el.querySelectorAll('[data-tnt]').forEach(b=>b.addEventListener('click',()=>{TNF_T=b.dataset.tnt;TNF_PAGE=0;renderTN();}));
@@ -3868,7 +3890,7 @@ function renderTN(){
    3 ความเร็วตอบ        sp tables (agg.adm = every chat a customer started; falls back to v4 course chats)
    4 คุณภาพการตอบ       closed sales W ÷ chats an admin answered (agg.adm; fallback v4 threads−X−NA) */
 const ADMOK=()=>!!(AGG&&AGG.adm);
-const AGEB=[['0','ยังไม่ถึง 7 วัน','#B4B2A9'],['7','7–29 วัน','var(--warn-bar)'],['30','30 วันขึ้นไป','var(--risk)']];
+const AGEB=[['0','ยังไม่ถึง 7 วัน','#B4B2A9'],['7','7–29 วัน','var(--warn-bar)'],['30','30–89 วัน','var(--risk)'],['90','ปลุกครั้งเดียว (90 วันขึ้นไป)','#7F77DD']];
 let FU_JUMP=null, ADMMET='pend', FU_LOADP=null, FU_ERR='';
 function admSpOf(c,k){const a=ADMOK()?((AGG.adm[c]||{})[k]):null;if(a&&a.sp)return a.sp;return ADMOK()?null:(((V4[c]||{})[k])||{}).sp;}
 function admFU(){if(FU&&OVREADY)return Promise.resolve();
@@ -3880,12 +3902,12 @@ function pendRows(ch,all){if(!FU||!FU[ch])return [];const sm=all?null:new Set(sc
   const mo=String(r[5]||'').slice(0,7);if(sm&&!sm.has(mo))continue;
   o.push({wait:+r[3]||0,mo,prior:!!r[12],q});}
  return o;}
-const ageIx=w=>w<7?0:(w<30?1:2);
-function pendSum(ch,all){const o={n:0,b:[0,0,0],never:0,prior:0,skip:0,done:0};
- for(const x of pendRows(ch,all)){if(x.q==='C'){o.skip++;continue;}if(x.q==='D'){o.done++;continue;}o.n++;o.b[ageIx(x.wait)]++;x.prior?o.prior++:o.never++;}
+const ageIx=w=>w<7?0:(w<30?1:(w<90?2:3));
+function pendSum(ch,all){const o={n:0,b:[0,0,0,0],never:0,prior:0,skip:0,done:0,old:0};
+ for(const x of pendRows(ch,all)){if(x.q==='C'){o.skip++;continue;}if(x.q==='D'){o.done++;continue;}o.n++;o.b[ageIx(x.wait)]++;if(x.wait>=90)o.old++;x.prior?o.prior++:o.never++;}
  return o;}
-function pendAdd(t,x){t.n+=x.n;x.b.forEach((v,i)=>t.b[i]+=v);t.never+=x.never;t.prior+=x.prior;t.skip+=x.skip;t.done+=x.done;return t;}
-const pendBlank=()=>({n:0,b:[0,0,0],never:0,prior:0,skip:0,done:0});
+function pendAdd(t,x){t.n+=x.n;t.old=(t.old||0)+(x.old||0);x.b.forEach((v,i)=>t.b[i]+=v);t.never+=x.never;t.prior+=x.prior;t.skip+=x.skip;t.done+=x.done;return t;}
+const pendBlank=()=>({n:0,b:[0,0,0,0],never:0,prior:0,skip:0,done:0,old:0});
 function admQ(chs,ksOf){const o={n:0,ans:0,W:0,m:0};
  for(const c of chs)for(const k of ksOf(c)){
   if(ADMOK()){const x=(AGG.adm[c]||{})[k];if(!x)continue;o.n+=x.n||0;o.ans+=x.ans||0;o.W+=x.W||0;o.m++;}
@@ -3923,7 +3945,7 @@ function renderAdmCards(){
  const avail=ADMORD.filter(c=>(keysOf(c)||[]).length);
  const top=avail.map(c=>[c,per[c].n]).sort((p,q)=>q[1]-p[1])[0];
  const chRow=c=>{const x=per[c];return `<div class="kch${CH===c?' on':''}"><span class="lab" style="color:${chCol(c)}">${chName(c)}</span><div class="v2">${nf(x.n)} <small>แชท</small></div>
-  <div class="s">ยังไม่ถึง 7 วัน ${nf(x.b[0])} · 7–29 วัน ${nf(x.b[1])} · 30 วันขึ้นไป <b style="color:var(--risk)">${nf(x.b[2])}</b></div>${x.n?`<button class="fuj" data-fuj="${c}|${x.b[2]?'30':'7'}">เปิดรายชื่อ ${chName(c)} →</button>`:''}</div>`;};
+  <div class="s">ยังไม่ถึง 7 วัน ${nf(x.b[0])} · 7–29 วัน ${nf(x.b[1])} · 30–89 วัน <b style="color:var(--risk)">${nf(x.b[2])}</b>${x.b[3]?' · ปลุกครั้งเดียว '+nf(x.b[3]):''}</div>${x.n?`<button class="fuj" data-fuj="${c}|${x.b[2]?'30':'7'}">เปิดรายชื่อ ${chName(c)} →</button>`:''}</div>`;};
  const c2=card('','ค้างอยู่ช่องทางไหน',top&&top[1]?nf(top[1])+' <small>'+chName(top[0])+'</small>':'0','',
   `<div class="s">${top&&top[1]?'ช่องทางที่ค้างมากที่สุด':'ไม่มีแชทค้างในช่วงที่เลือก'}${CH!=='all'?' · แสดงทุกช่องทางเพื่อเทียบกัน':''}</div>
   <details class="kdrop"${CH!=='all'?' open':''}><summary>แยกช่องทาง: ${avail.map(c=>chName(c)+' '+nf(per[c].n)).join(' · ')}</summary><div class="ksplit">${avail.map(chRow).join('')}</div></details>`);
@@ -4018,14 +4040,14 @@ function renderAdmPend(){
  const end=admEnd();$('#v4fscope').textContent=CHN[CH]+' · '+moLabel();
  if(!FU){el.innerHTML=FU_ERR?'<div class="empty">โหลดรายการไม่สำเร็จ ('+esc(FU_ERR)+')</div>':'<div class="empty">กำลังโหลด…</div>';return;}
  const per=chs.map(c=>[c,pendSum(c)]), T=per.reduce((t,[,x])=>pendAdd(t,x),pendBlank());
- const cell=(c,b,v,cls)=>`<td class="n${cls?' '+cls:''}">${v&&b?`<button data-fuj="${c}|${b}" title="เปิดรายชื่อใน Follow up"><div class="spbig">${nf(v)}</div></button>`:`<div class="spbig">${nf(v)}</div>`}</td>`;
+ const cell=(c,b,v,cls,sub)=>`<td class="n${cls?' '+cls:''}">${v&&b?`<button data-fuj="${c}|${b}" title="เปิดรายชื่อใน Follow up"><div class="spbig">${nf(v)}</div></button>`:`<div class="spbig">${nf(v)}</div>`}${sub||''}</td>`;
  const row=(c,x,tot)=>`<tr${tot?' class="sptot"':''}><td>${tot?'<b>รวมทุกช่องทาง</b>':`<span style="white-space:nowrap;font-weight:600"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${chCol(c)};margin-right:6px"></i>${chName(c)}</span>`}</td>
-  ${cell(c,'',x.b[0])}${cell(tot?'':c,tot?'':'7',x.b[1],x.b[1]?'':'spdim')}${cell(tot?'':c,tot?'':'30',x.b[2],x.b[2]?'sphot':'spdim')}
+  ${cell(tot?'':c,tot?'':'0',x.b[0])}${cell(tot?'':c,tot?'':'7',x.b[1],x.b[1]?'':'spdim')}${cell(tot?'':c,tot?'':'30',x.b[2],x.b[2]?'sphot':'spdim')}${cell(tot?'':c,tot?'':'90',x.b[3],x.b[3]?'':'spdim')}
   <td class="n"><div class="spbig"><b>${nf(x.n)}</b></div></td><td class="n">${nf(x.never)}<div class="spsm">${pctS(x.never,x.n)}</div></td><td class="n">${nf(x.prior)}<div class="spsm">${pctS(x.prior,x.n)}</div></td></tr>`;
  el.innerHTML=`<p class="note" style="margin-bottom:8px">ห้องแชทที่ข้อความล่าสุดของลูกค้ายังไม่มีแอดมินตอบ แยกตามจำนวนวันที่รอมาแล้ว${end?' (นับถึง '+end+')':''} · <b>กดตัวเลขเพื่อเปิดรายชื่อในหน้า Follow up</b></p>
  <div class="tw"><table class="pdt"><thead><tr><th>ช่องทาง</th>${AGEB.map(a=>`<th class="n"><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${a[2]};margin-right:5px"></i>${a[1]}</th>`).join('')}<th class="n">รวม</th><th class="n">ไม่เคยมีแอดมินคุย</th><th class="n">เคยคุยแล้ว ถามรอบใหม่</th></tr></thead>
  <tbody>${per.map(([c,x])=>row(c,x)).join('')}${per.length>1?row('',T,true):''}</tbody></table></div>
- <p class="note" style="margin-top:8px">เป้าหมาย: ช่อง <b style="color:var(--risk)">30 วันขึ้นไป</b> = 0 · ไม่นับ: รอบล่าสุดมีแค่สติกเกอร์/รูป/ทักทาย/ขอบคุณ ${nf(T.skip)} ห้อง (รวมที่ย้ายไป “ไม่ต้องตาม”) · แอดมินกด “ตอบแล้ว” รอยืนยันรอบ 05:00 ${nf(T.done)} ห้อง · Giveaway${CH==='all'||CH==='line'?' · LINE OA นับถึงวันสุดท้ายที่ดึงข้อมูล ห้องที่ตอบหลังจากนั้นจะหายเมื่อดึงเดือนถัดไป':''}</p>`;
+ <p class="note" style="margin-top:8px">เป้าหมาย: ช่อง <b style="color:var(--risk)">30–89 วัน</b> = 0 · ช่อง <b style="color:#534AB7">ปลุกครั้งเดียว</b> (รอเกิน 90 วัน) = ส่งข้อความปลุกครั้งเดียวเป็นชุด แอดมินตอบแล้วห้องออกจากรายการเอง ไม่ย้ายออกอัตโนมัติ · ไม่นับ: รอบล่าสุดมีแค่สติกเกอร์/รูป/ทักทาย/ขอบคุณ ${nf(T.skip)} ห้อง (รวมที่ย้ายไป “ไม่ต้องตาม”) · แอดมินกด “ตอบแล้ว” รอยืนยันรอบ 05:00 ${nf(T.done)} ห้อง · Giveaway${CH==='all'||CH==='line'?' · LINE OA นับถึงวันสุดท้ายที่ดึงข้อมูล ห้องที่ตอบหลังจากนั้นจะหายเมื่อดึงเดือนถัดไป':''}</p>`;
  fujBind(el);}
 
 /* ---------- คุณภาพการตอบ (30 ก.ย. 2026) ----------
