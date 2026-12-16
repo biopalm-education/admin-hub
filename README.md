@@ -22,6 +22,16 @@ Dashboard สรุปแชท Instagram / Facebook ของ BioPalm — เ�
 | `deploy.sh` | build แล้ว push ขึ้น GitHub Pages (อ่าน token จาก `gh_token.txt` ที่ไม่ได้อยู่ในรีโป) |
 | `extract.py` | สคริปต์ครั้งเดียว ใช้ตอนแตกข้อมูลออกจาก HTML ก้อนเดิม |
 
+## งาน GitHub Actions ใน repo นี้ (อัปเดต 16 ธ.ค. 2026)
+
+repo นี้เก็บเฉพาะงานแชทแอดมิน: `refresh-dashboard` · `line-notice` · `watchdog` · `obsidian-vault` · `obsidian-insight` · `clip-notice`
+
+งานข้อมูลการตลาด **ย้ายไป repo private `biopalm-education/marketing-data`** เมื่อ 16 ธ.ค. 2026 (ทดสอบแล้วออกเหมือนเดิม):
+- `obsidian-content` — insight โพสต์ FB/IG/TikTok/YouTube → ชีต Content Insight + vault `Content/` และ `.vault/content/monthly.json` ที่ `obsidian-vault` อ่าน
+- `meta-ads-export` — Meta Ads → ชีต ข้อมูล Meta Ads (แท็บที่ `obsidian-vault` อ่านไปจับคู่แชทกับโฆษณา)
+
+`tools/meta_ads/composio_shim.py` ยังอยู่ที่นี่ เพราะ `obsidian-vault` และ `obsidian-insight` ใช้ (marketing-data มีสำเนาของตัวเอง — แก้ที่นี่ไม่กระทบงานที่ย้ายไป)
+
 ## ลำดับการรันเวลาเพิ่มเดือนใหม่
 
 ```
